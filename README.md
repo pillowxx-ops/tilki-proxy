@@ -6,6 +6,8 @@ Wi-Fi'a ya da USB bağlantı paylaşımına bağlı bilgisayar internete bu prox
 
 Telefonda VPN açıksa bilgisayar da o VPN üzerinden çıkmış olur.
 
+<p align="center"><img src="docs/ekran.jpg" alt="Tilki Proxy çalışırken: bilgisayara girilecek adres, port, durdur düğmesi ve veri sayaçları" width="300"></p>
+
 ## Özellikler
 - **Tek port, iki protokol:** aynı port (varsayılan 8080) hem HTTP/HTTPS hem SOCKS5 proxy olarak çalışır
 - **Arka planda çalışır:** ekran kapalıyken de açık kalır; bildirimden tek dokunuşla durdurulur
