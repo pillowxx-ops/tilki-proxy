@@ -224,6 +224,7 @@ class MainActivity : Activity() {
             append("Yüklenen:  ${boyut(Durum.gonderilen.get())}")
             val red = Durum.reddedilen.get()
             if (red > 0) append("\nReddedilen (yerel ağ dışı): $red")
+            Durum.sonReddedilen?.let { append("\nSon reddedilen: $it") }
         }
     }
 

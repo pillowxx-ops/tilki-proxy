@@ -29,10 +29,12 @@ object Durum {
     val gonderilen = AtomicLong(0) // bilgisayar -> internet
     val alinan = AtomicLong(0)     // internet -> bilgisayar
     val reddedilen = AtomicLong(0)
+    @Volatile var sonReddedilen: String? = null
 
     fun sifirla() {
         acikBaglanti.set(0); toplamBaglanti.set(0)
         gonderilen.set(0); alinan.set(0); reddedilen.set(0)
+        sonReddedilen = null
     }
 }
 
@@ -109,6 +111,7 @@ class ProxySunucu(private val port: Int) {
             }
             if (!izinli(istemci)) {
                 Durum.reddedilen.incrementAndGet()
+                Durum.sonReddedilen = tanim(istemci)
                 kapat(istemci)
                 continue
             }
@@ -133,6 +136,16 @@ class ProxySunucu(private val port: Int) {
         } catch (_: Exception) {
             true
         }
+    }
+
+    /** Reddedilen istemcinin adresi ve bağlandığı arayüz (ekranda gösterilir). */
+    private fun tanim(istemci: Socket): String {
+        val arayuz = try {
+            NetworkInterface.getByInetAddress(istemci.localAddress)?.name
+        } catch (_: Exception) {
+            null
+        }
+        return "${istemci.inetAddress?.hostAddress} (${arayuz ?: "?"})"
     }
 
     private fun istemciyiIsle(istemci: Socket) {
