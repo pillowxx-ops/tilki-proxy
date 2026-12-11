@@ -76,10 +76,26 @@ object Ag {
 }
 
 /**
+ * Hedef telefonun kendisi mi (127.0.0.1, 0.0.0.0 ya da kendi ağ adreslerinden biri)?
+ * İstemciler proxy üzerinden telefonun yerel servislerine ulaşamasın diye reddedilir.
+ */
+fun telefonunKendisi(ip: InetAddress): Boolean {
+    if (ip.isLoopbackAddress || ip.isAnyLocalAddress) return true
+    return try {
+        NetworkInterface.getByInetAddress(ip) != null
+    } catch (_: Exception) {
+        false
+    }
+}
+
+/**
  * Tek portta hem HTTP(S) hem SOCKS5 proxy. İlk bayt 0x05 ise SOCKS5,
  * değilse HTTP olarak ele alınır.
  */
-class ProxySunucu(private val port: Int) {
+class ProxySunucu(
+    private val port: Int,
+    private val hedefIzinli: (InetAddress) -> Boolean = { !telefonunKendisi(it) },
+) {
     private var dinleyici: ServerSocket? = null
     private val havuz = Executors.newCachedThreadPool()
     private val zamanlayici = Executors.newSingleThreadScheduledExecutor()
@@ -179,8 +195,9 @@ class ProxySunucu(private val port: Int) {
 
         if (yontem.equals("CONNECT", ignoreCase = true)) {
             val hp = hostPort(hedefMetin, 443) ?: return httpHata(cikis, "400 Bad Request")
-            val hedef = baglan(InetSocketAddress(hp.first, hp.second))
-                ?: return httpHata(cikis, "502 Bad Gateway")
+            val adres = InetSocketAddress(hp.first, hp.second)
+            if (yasak(adres)) return httpHata(cikis, "403 Forbidden")
+            val hedef = baglan(adres) ?: return httpHata(cikis, "502 Bad Gateway")
             cikis.write("HTTP/1.1 200 Connection established\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
             cikis.flush()
             aktar(istemci, giris, hedef)
@@ -199,8 +216,9 @@ class ProxySunucu(private val port: Int) {
             else -> kalan.substring(bolme)
         }
         val hp = hostPort(yetki, 80) ?: return httpHata(cikis, "400 Bad Request")
-        val hedef = baglan(InetSocketAddress(hp.first, hp.second))
-            ?: return httpHata(cikis, "502 Bad Gateway")
+        val adres = InetSocketAddress(hp.first, hp.second)
+        if (yasak(adres)) return httpHata(cikis, "403 Forbidden")
+        val hedef = baglan(adres) ?: return httpHata(cikis, "502 Bad Gateway")
 
         val basliklar = satirlar.drop(1).filter { it.isNotEmpty() }
         val yukseltme = basliklar.any { it.substringBefore(':').trim().equals("upgrade", true) }
@@ -307,6 +325,7 @@ class ProxySunucu(private val port: Int) {
         }
         if (komut != 1) return socksYanit(cikis, 7) // yalnızca CONNECT
         if (adres.port == 0) return socksYanit(cikis, 1)
+        if (yasak(adres)) return socksYanit(cikis, 2) // kurallar izin vermiyor
         val hedef = baglan(adres) ?: return socksYanit(cikis, if (adres.isUnresolved) 4 else 5)
         socksYanit(cikis, 0)
         aktar(istemci, giris, hedef)
@@ -321,6 +340,12 @@ class ProxySunucu(private val port: Int) {
     }
 
     // --------------------------------------------------------------- Ortak
+
+    /** Çözülemeyen adresler burada değil, bağlanırken hata verir. */
+    private fun yasak(adres: InetSocketAddress): Boolean {
+        val ip = adres.address ?: return false
+        return !hedefIzinli(ip)
+    }
 
     private fun baglan(adres: InetSocketAddress): Socket? {
         if (adres.isUnresolved) return null

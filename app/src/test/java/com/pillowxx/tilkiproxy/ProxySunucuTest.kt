@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.DataInputStream
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -20,7 +21,8 @@ class ProxySunucuTest {
     @Before
     fun kur() {
         proxyPort = ServerSocket(0).use { it.localPort }
-        proxy = ProxySunucu(proxyPort)
+        // Testlerdeki hedef sunucular 127.0.0.1'de olduğu için filtre burada kapalı
+        proxy = ProxySunucu(proxyPort) { true }
         proxy.baslat()
     }
 
@@ -140,6 +142,55 @@ class ProxySunucuTest {
         assertTrue(gelenBaslik.contains("User-Agent: test"))
         assertTrue(gelenBaslik.contains("Connection: close"))
         assertFalse(gelenBaslik.contains("Proxy-Connection"))
+    }
+
+    /** Filtresi açık (uygulamadaki gibi) bir proxy'ye geçer. */
+    private fun filtreliProxy() {
+        proxy.durdur()
+        proxyPort = ServerSocket(0).use { it.localPort }
+        proxy = ProxySunucu(proxyPort)
+        proxy.baslat()
+    }
+
+    @Test
+    fun telefonunKendisineHttpReddedilir() {
+        val hedef = yankiSunucu()
+        filtreliProxy()
+        for (istek in listOf(
+            "CONNECT 127.0.0.1:$hedef HTTP/1.1",
+            "CONNECT localhost:$hedef HTTP/1.1",
+            "CONNECT 0.0.0.0:$hedef HTTP/1.1",
+            "CONNECT [::1]:$hedef HTTP/1.1",
+            "GET http://127.0.0.1:$hedef/ HTTP/1.1",
+        )) {
+            baglan().use { c ->
+                c.getOutputStream().write("$istek\r\n\r\n".toByteArray())
+                val yanit = c.getInputStream().readBytes().toString(Charsets.ISO_8859_1)
+                assertTrue(istek, yanit.startsWith("HTTP/1.1 403"))
+            }
+        }
+    }
+
+    @Test
+    fun telefonunKendisineSocksReddedilir() {
+        val hedef = yankiSunucu()
+        filtreliProxy()
+        baglan().use { c ->
+            val cikis = c.getOutputStream()
+            val giris = DataInputStream(c.getInputStream())
+            cikis.write(byteArrayOf(5, 1, 0))
+            giris.readFully(ByteArray(2))
+            cikis.write(byteArrayOf(5, 1, 0, 1, 127, 0, 0, 1, (hedef shr 8).toByte(), hedef.toByte()))
+            val yanit = ByteArray(10); giris.readFully(yanit)
+            assertEquals(2, yanit[1].toInt())
+        }
+    }
+
+    @Test
+    fun disAdreslerEngellenmez() {
+        // 203.0.113.0/24 belgeleme için ayrılmıştır; hiçbir arayüzde bulunmaz
+        assertFalse(telefonunKendisi(InetAddress.getByName("203.0.113.7")))
+        assertTrue(telefonunKendisi(InetAddress.getByName("127.0.0.1")))
     }
 
     @Test

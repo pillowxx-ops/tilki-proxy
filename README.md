@@ -13,6 +13,8 @@ Telefonda VPN açıksa bilgisayar da o VPN üzerinden çıkmış olur.
 - **Arka planda çalışır:** ekran kapalıyken de açık kalır; bildirimden tek dokunuşla durdurulur
 - **Yalnızca yerel ağ:** hotspot, Wi-Fi ve USB'den gelen bağlantılar kabul edilir; mobil veri
   tarafından gelenler reddedilir
+- **Telefon korunur:** proxy üzerinden telefonun kendi servislerine (`127.0.0.1` ve telefonun
+  adresleri) bağlanılamaz
 - **Canlı sayaç:** açık bağlantı sayısı, indirilen ve yüklenen veri
 - Reklam, izleyici ve ek kütüphane yok; APK 1 MB'tan küçük
 
